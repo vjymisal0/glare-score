@@ -284,3 +284,7 @@ npm run typecheck
 ## Limitations
 
 Glare detection is heuristic and may flag bright text or reflective surfaces. Calibrate thresholds for your capture conditions.
+
+## Support
+
+[Sponsor this project on GitHub](https://github.com/sponsors/vjymisal0).
