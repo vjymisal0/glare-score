@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.4
+
+- Set the npm `author` field to Vijay Misal (https://github.com/vjymisal0).
+
 ## 1.1.1
 
 - Fixed TypeScript types for CommonJS consumers: `require` now resolves `dist/index.d.cts` instead of the ESM declarations ("masquerading as ESM" under `node16`/`nodenext`).
