@@ -1,11 +1,11 @@
 # glare-score 💡
 
-[![npm version](https://img.shields.io/npm/v/glare-score.svg?style=flat-square)](https://www.npmjs.com/package/glare-score)
+[![npm version](https://img.shields.io/npm/v/glare-score.svg)](https://www.npmjs.com/package/glare-score)
 [![CI](https://github.com/vjymisal0/glare-score/actions/workflows/ci.yml/badge.svg)](https://github.com/vjymisal0/glare-score/actions/workflows/ci.yml)
-[![license](https://img.shields.io/npm/l/glare-score.svg?style=flat-square)](https://github.com/vjymisal0/glare-score/blob/main/LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg?style=flat-square)](https://www.typescriptlang.org)
-[![Build & Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg?style=flat-square)](https://github.com/vjymisal0/glare-score)
-[![Downloads](https://img.shields.io/npm/dm/glare-score.svg?style=flat-square)](https://www.npmjs.com/package/glare-score)
+[![license](https://img.shields.io/npm/l/glare-score.svg)](https://github.com/vjymisal0/glare-score/blob/main/LICENSE)
+[![TypeScript](https://img.shields.io/badge/TypeScript-Ready-blue.svg)](https://www.typescriptlang.org)
+[![Build & Tests](https://img.shields.io/badge/tests-passing-brightgreen.svg)](https://github.com/vjymisal0/glare-score)
+[![Downloads](https://img.shields.io/npm/dm/glare-score.svg)](https://www.npmjs.com/package/glare-score)
 
 > Detect and quantify **specular glare** and **flash reflection hotspots** in images. Engineered specifically for **pre-OCR document scanning**, **KYC ID card verification**, and automated photo quality control pipelines.
 
@@ -277,13 +277,13 @@ npm run typecheck
 
 ---
 
-## 📄 License
-
-[MIT](LICENSE) © [Vijay Misal](https://github.com/vjymisal0)
-
 ## Limitations
 
 Glare detection is heuristic and may flag bright text or reflective surfaces. Calibrate thresholds for your capture conditions.
+
+## 📄 License
+
+MIT
 
 ## Support
 
