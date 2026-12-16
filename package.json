@@ -68,12 +68,12 @@
   "homepage": "https://github.com/vjymisal0/glare-score#readme",
   "license": "MIT",
   "dependencies": {
-    "sharp": "0.35.5"
+    "sharp": "0.35.6"
   },
   "devDependencies": {
     "@types/node": "^26.6.4",
-    "tsup": "^8.5.1",
-    "typescript": "~5.9.3",
+    "tsup": "^9.0.0",
+    "typescript": "~7.0.2",
     "vitest": "^5.0.3"
   },
   "engines": {
