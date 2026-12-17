@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.5
+
+- Update sharp to 0.35.6.
+- README follows the package standard: default badge style, then License and Support as the last sections.
+
 ## 1.1.4
 
 - Set the npm `author` field to Vijay Misal (https://github.com/vjymisal0).
