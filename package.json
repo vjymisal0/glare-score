@@ -1,6 +1,6 @@
 {
   "name": "glare-score",
-  "version": "1.1.5",
+  "version": "1.2.0",
   "funding": [
     "https://github.com/sponsors/vjymisal0",
     "https://buymeacoffee.com/vjymisal0"
@@ -65,7 +65,7 @@
   "bugs": {
     "url": "https://github.com/vjymisal0/glare-score/issues"
   },
-  "homepage": "https://github.com/vjymisal0/glare-score#readme",
+  "homepage": "https://glare-score.vijaymisal.tech",
   "license": "MIT",
   "dependencies": {
     "sharp": "0.35.6"

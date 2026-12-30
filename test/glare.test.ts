@@ -248,6 +248,42 @@ describe('glare-score test suite', () => {
     });
   });
 
+  describe('Large hotspots', () => {
+    const halfWhite = (width: number, height: number, darkRows: number) =>
+      sharp({ create: { width, height, channels: 3, background: '#ffffff' } })
+        .composite([
+          {
+            input: { create: { width, height: darkRows, channels: 3, background: '#333333' } },
+            top: 0,
+            left: 0,
+          },
+        ])
+        .png()
+        .toBuffer();
+
+    it('should analyze a hotspot of more than 2^24 pixels', async () => {
+      const result = await analyzeGlare(await halfWhite(512, 50000, 15000));
+      expect(result.hotspotCount).toBe(1);
+      expect(result.glarePercentage).toBe(70);
+      expect(result.details.saturatedPixelCount).toBe(512 * 35000);
+    }, 60000);
+
+    it('should give the same result for touching and separate hotspots as before', async () => {
+      // Two bars 2px apart: each one lies in the other's surrounding ring.
+      const bars = Buffer.from(
+        '<svg width="200" height="100"><rect x="40" y="20" width="30" height="60" fill="white"/><rect x="72" y="20" width="30" height="60" fill="white"/></svg>'
+      );
+      const image = await sharp({
+        create: { width: 200, height: 100, channels: 3, background: '#465a78' },
+      })
+        .composite([{ input: bars }])
+        .png()
+        .toBuffer();
+      const result = await analyzeGlare(image);
+      expect(result).toMatchObject({ score: 0.8061, glarePercentage: 18, hotspotCount: 2 });
+    });
+  });
+
   describe('Validation & Error Handling', () => {
     it('should throw on null or undefined input', async () => {
       // @ts-expect-error test invalid input
@@ -287,6 +323,23 @@ describe('glare-score test suite', () => {
       await expect(analyzeGlare(cleanCardBuffer, { downsampleWidth: 10 })).rejects.toThrow(
         RangeError
       );
+    });
+
+    it('should reject options that are not an object', async () => {
+      // A number here is easy to write by mistake, because isGlared() takes one.
+      for (const options of [0.5, 'strict', true, [], () => {}]) {
+        // @ts-expect-error test invalid options
+        await expect(analyzeGlare(cleanCardBuffer, options)).rejects.toThrow(TypeError);
+        // @ts-expect-error test invalid options
+        await expect(getGlareScore(cleanCardBuffer, options)).rejects.toThrow("Invalid options");
+      }
+    });
+
+    it('should keep using the defaults when options is null or undefined', async () => {
+      const expected = await analyzeGlare(glaredCardBuffer);
+      expect(await analyzeGlare(glaredCardBuffer, undefined)).toEqual(expected);
+      // @ts-expect-error null is not in the types, but has always worked
+      expect(await analyzeGlare(glaredCardBuffer, null)).toEqual(expected);
     });
 
     it('should throw when sharp encounters invalid image data', async () => {

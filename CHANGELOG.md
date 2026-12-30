@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Stricter check: `options` that is not an object, such as `analyzeGlare(image, 0.3)`, now rejects with a `TypeError`. Before, it was ignored and the defaults were used. `null` and `undefined` still mean the defaults.
+- Fixed a crash with `Set maximum size exceeded` on a hotspot of more than about 16.7 million pixels, as in a very tall image or with a large `downsampleWidth`.
+- Large hotspots are measured much faster. A 12 megapixel image at `downsampleWidth: 4000` took 7.5 seconds and now takes 0.3. Scores are unchanged.
+- README: removed timings that could not be reproduced, and the claim that white paper is told apart from glare. A white sheet on a darker desk can score 1. `sharp` is a normal dependency and does not need a separate install. `quality` is `good` up to your `threshold`, not a fixed 0.15.
+- Set the package homepage to https://glare-score.vijaymisal.tech.
+
 ## 1.1.5
 
 - Update sharp to 0.35.6.

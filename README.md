@@ -17,11 +17,11 @@ Companion to [**`blur-score`**](https://www.npmjs.com/package/blur-score) and [*
 
 When scanning identity cards, passports, driver's licenses, or receipts, smartphone flash reflections and harsh overhead lights create high-intensity **specular glare hotspots**. These hotspots wash out critical text, security holograms, barcodes, and portrait photos, causing OCR engines (Tesseract, AWS Textract, Google Cloud Vision) to fail silently.
 
-Traditional thresholding often misidentifies standard white paper or bright backgrounds as glare. `glare-score` uses **spatial cluster analysis** and **peripheral contrast gradient evaluation** to distinguish harmless diffuse white paper from blinding, concentrated flash reflections.
+Counting bright pixels alone treats every bright picture as glare. `glare-score` uses **spatial cluster analysis** and **peripheral contrast gradient evaluation**: a bright area counts only if it is large enough and clearly brighter than the pixels around it. White paper photographed close to pure white can still count as glare, see [Limitations](#limitations).
 
 ### Key Highlights:
-- ⚡ **Ultra Fast**: Sub-15ms execution powered by native [`sharp`](https://sharp.pixelplumbing.com/) C++ bindings.
-- 🎯 **Intelligent Detection**: Uses connected component labeling (CCL) and boundary contrast drop-off to reject diffuse white backgrounds and isolate true specular glare.
+- ⚡ **Works on a small copy**: The image is decoded and shrunk to 512px wide by native [`sharp`](https://sharp.pixelplumbing.com/) bindings before analysis. Decoding takes most of the time.
+- 🎯 **Intelligent Detection**: Uses connected component labeling (CCL) and boundary contrast drop-off to skip evenly lit bright areas and isolate bright spots with a sharp edge.
 - 📦 **Dual ESM & CommonJS**: Full compatibility across Node.js (`import` and `require`).
 - 🛡️ **Type-Safe**: Written 100% in TypeScript with comprehensive declarations included.
 - 🎛️ **Fully Configurable**: Fine-tune luminance cutoffs, minimum cluster area, thresholds, and downsampling resolutions.
@@ -31,23 +31,23 @@ Traditional thresholding often misidentifies standard white paper or bright back
 ## 📦 Installation
 
 ```bash
-npm install glare-score sharp
+npm install glare-score
 ```
 
 Or using your favorite package manager:
 
 ```bash
 # yarn
-yarn add glare-score sharp
+yarn add glare-score
 
 # pnpm
-pnpm add glare-score sharp
+pnpm add glare-score
 
 # bun
-bun add glare-score sharp
+bun add glare-score
 ```
 
-> **Note**: `sharp` is a peer/direct dependency for high-performance image decoding.
+> **Note**: `sharp` decodes the images. It is a normal dependency, so it is installed for you. Node.js 20.9 or later is needed.
 
 ---
 
@@ -106,7 +106,7 @@ export interface GlareResult {
   /** Normalized glare severity score from 0.0 (pristine) to 1.0 (severe glare). */
   score: number;
 
-  /** Whether the image exceeds the glare threshold (score >= threshold). */
+  /** Whether the image reaches the glare threshold (score >= threshold). Always false when no hotspot is found. */
   hasGlare: boolean;
 
   /** Percentage of total image area covered by glare hotspots (0.0 to 100.0). */
@@ -115,7 +115,7 @@ export interface GlareResult {
   /** Number of distinct glare clusters / hotspots detected. */
   hotspotCount: number;
 
-  /** Qualitative rating: 'excellent' | 'good' | 'fair' | 'poor'. */
+  /** 'excellent' below 0.05, 'good' below `threshold`, 'fair' below 0.40, otherwise 'poor'. */
   quality: 'excellent' | 'good' | 'fair' | 'poor';
 
   /** Raw luminance statistics. */
@@ -161,16 +161,18 @@ All options are optional with production-tuned defaults:
 | `threshold` | `number` | `0.15` | Hotspot score threshold to trigger `hasGlare: true`. |
 | `luminanceCutoff` | `number` | `245` | Pixel brightness cutoff (0-255) for saturated highlights. |
 | `minHotspotArea` | `number` | `50` | Min connected pixels to constitute a glare cluster (filters sensor noise). |
-| `downsampleWidth` | `number` | `512` | Max width to downsample image for sub-millisecond execution. |
+| `downsampleWidth` | `number` | `512` | Width the image is shrunk to before analysis. Smaller images are not enlarged. |
 
 ```ts
 const result = await analyzeGlare(imageBuffer, {
   threshold: 0.12,        // Stricter threshold for KYC passports
   luminanceCutoff: 240,   // Slightly lower saturation cutoff
   minHotspotArea: 40,     // Catch smaller reflection spots
-  downsampleWidth: 512    // 512px width maintains excellent detail & speed
+  downsampleWidth: 512    // Width of the copy that is analyzed
 });
 ```
+
+A value out of range rejects with a `RangeError`. Options that are not an object, such as `analyzeGlare(image, 0.12)`, reject with a `TypeError`.
 
 ---
 
@@ -186,7 +188,7 @@ flowchart TD
     F -- No --> G["Discard as Noise / Isolated Highlight"]
     F -- Yes --> H["Measure Peripheral Boundary Contrast (ΔL)"]
     H --> I{"ΔL >= 15 (High Local Drop-off)?"}
-    I -- No --> J["Diffuse White Paper / Bright Backdrop (Discard)"]
+    I -- No --> J["Evenly Lit Bright Area (Discard)"]
     I -- Yes --> K["Confirm Specular Glare Hotspot"]
     K --> L["Calculate Glare % & Normalized Score (0.0 - 1.0)"]
 ```
@@ -194,7 +196,7 @@ flowchart TD
 1. **Downsample**: The image is downsampled maintaining aspect ratio (default 512px max width), normalizing processing time across high-res 4K smartphone photos.
 2. **Luminance Extraction**: Converted to single-channel 8-bit raw grayscale values ($0 - 255$).
 3. **Connected Component Clustering**: Fast Breadth-First Search (BFS) clusters adjacent saturated pixels into discrete spatial components.
-4. **Contrast Drop-off Analysis**: Analyzes the surrounding dilation ring of non-cluster pixels. A true camera flash reflection produces a steep luminance gradient ($\Delta L \ge 15$), whereas uniform white paper or bright backgrounds have virtually flat gradients.
+4. **Contrast Drop-off Analysis**: Analyzes the surrounding dilation ring of non-cluster pixels. A true camera flash reflection produces a steep luminance gradient ($\Delta L \ge 15$), whereas the gradient inside an evenly lit bright background is nearly flat.
 5. **Concave Area-Contrast Scoring**: Score scales with hotspot area and boundary contrast, providing fine sensitivity to small but obstructive reflection spots.
 
 ---
@@ -243,18 +245,6 @@ async function validateDocumentImage(imageBuffer: Buffer) {
 
 ---
 
-## ⚡ Benchmarks
-
-Benchmarked on Intel Core i7 / Apple Silicon M-series across 1,000 document images:
-
-| Image Resolution | Mean Execution Time | Memory Overhead |
-| :--- | :--- | :--- |
-| 1080p (1920 × 1080) | **8.4 ms** | ~4.2 MB |
-| 4K (3840 × 2160) | **14.1 ms** | ~6.8 MB |
-| 12 MP Smartphone Photo | **16.5 ms** | ~8.1 MB |
-
----
-
 ## 🛠️ Development & Testing
 
 ```bash
@@ -265,7 +255,7 @@ cd glare-score
 # Install dependencies
 npm install
 
-# Run unit tests (19 test cases)
+# Run unit tests (23 test cases)
 npm test
 
 # Build dual ESM/CJS bundles
@@ -279,7 +269,9 @@ npm run typecheck
 
 ## Limitations
 
-Glare detection is heuristic and may flag bright text or reflective surfaces. Calibrate thresholds for your capture conditions.
+- Glare detection is heuristic and may flag bright text or reflective surfaces. Calibrate thresholds for your capture conditions.
+- Pure white paper looks the same as glare. A white sheet on a darker desk, or a clean white scan with a lot of dark text, can score up to 1. Areas above 75% of an image whose average luminance is over 230 are skipped, so a nearly blank white page scores 0.
+- The result does not say where the hotspots are, only how many there are and how much of the image they cover.
 
 ## 📄 License
 

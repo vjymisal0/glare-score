@@ -29,6 +29,10 @@ export function validateInput(input: unknown): void {
  * Validates and normalizes user-provided glare options with defaults.
  */
 export function normalizeOptions(options?: GlareOptions): Required<GlareOptions> {
+  if (options != null && (typeof options !== 'object' || Array.isArray(options))) {
+    throw new TypeError('Invalid options: expected an object such as { threshold: 0.15 }.');
+  }
+
   const threshold = options?.threshold ?? 0.15;
   const luminanceCutoff = options?.luminanceCutoff ?? 245;
   const minHotspotArea = options?.minHotspotArea ?? 50;

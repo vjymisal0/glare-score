@@ -3,7 +3,7 @@ import type { GlareOptions, GlareResult } from './types';
 import { normalizeOptions, validateInput } from './utils';
 
 interface ClusterInfo {
-  pixels: number[];
+  area: number;
   meanLuminance: number;
   surroundingLuminance: number;
   contrast: number;
@@ -76,8 +76,13 @@ export async function analyzeGlare(
   const visited = new Uint8Array(totalPixels);
   const candidateClusters: ClusterInfo[] = [];
 
-  // Queue for BFS
+  // Queue for BFS. After each search it holds the pixels of that cluster.
   const queue = new Int32Array(totalPixels);
+
+  // Number of the last cluster each pixel belonged to or surrounded
+  const clusterOf = new Int32Array(totalPixels);
+  const surrounds = new Int32Array(totalPixels);
+  let clusterId = 0;
 
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -92,13 +97,13 @@ export async function analyzeGlare(
       let tail = 0;
       queue[tail++] = startIdx;
       visited[startIdx] = 1;
+      clusterId++;
 
-      const clusterPixels: number[] = [];
       let clusterLumSum = 0;
 
       while (head < tail) {
         const currIdx = queue[head++]!;
-        clusterPixels.push(currIdx);
+        clusterOf[currIdx] = clusterId;
         clusterLumSum += data[currIdx]!;
 
         const cx = currIdx % width;
@@ -139,27 +144,40 @@ export async function analyzeGlare(
         }
       }
 
+      const area = tail;
+
       // Check if cluster meets minimum hotspot area threshold
-      if (clusterPixels.length < opts.minHotspotArea) {
+      if (area < opts.minHotspotArea) {
         continue;
       }
 
       // If cluster occupies virtually the whole image (> 75%) and avg luminance is very high,
       // this is a diffuse white background or uniform paper, not a localized specular hotspot.
-      if (clusterPixels.length / totalPixels > 0.75 && avgLuminance > 230) {
+      if (area / totalPixels > 0.75 && avgLuminance > 230) {
         continue;
       }
 
-      const meanClusterLum = clusterLumSum / clusterPixels.length;
+      const meanClusterLum = clusterLumSum / area;
 
       // 3. Local Contrast Analysis: Examine peripheral non-cluster pixels
       // Collect immediate surrounding background pixels within a 3px dilation
-      const surroundingSet = new Set<number>();
-      const clusterSet = new Set<number>(clusterPixels);
+      let surroundingCount = 0;
+      let surroundingSum = 0;
 
-      for (const pIdx of clusterPixels) {
+      for (let i = 0; i < area; i++) {
+        const pIdx = queue[i]!;
         const px = pIdx % width;
         const py = Math.floor(pIdx / width);
+
+        // Every surrounding pixel is also within reach of a pixel on the cluster's edge
+        if (
+          (px === 0 || clusterOf[pIdx - 1] === clusterId) &&
+          (px === width - 1 || clusterOf[pIdx + 1] === clusterId) &&
+          (py === 0 || clusterOf[pIdx - width] === clusterId) &&
+          (py === height - 1 || clusterOf[pIdx + width] === clusterId)
+        ) {
+          continue;
+        }
 
         // Check surrounding window (up to 3 pixels away)
         for (let dy = -3; dy <= 3; dy++) {
@@ -175,8 +193,10 @@ export async function analyzeGlare(
             if (nx < 0 || nx >= width) continue;
 
             const nIdx = ny * width + nx;
-            if (!clusterSet.has(nIdx)) {
-              surroundingSet.add(nIdx);
+            if (clusterOf[nIdx] !== clusterId && surrounds[nIdx] !== clusterId) {
+              surrounds[nIdx] = clusterId;
+              surroundingCount++;
+              surroundingSum += data[nIdx]!;
             }
           }
         }
@@ -185,12 +205,8 @@ export async function analyzeGlare(
       let surroundingLuminance = meanClusterLum;
       let contrast = 0;
 
-      if (surroundingSet.size > 0) {
-        let surrSum = 0;
-        for (const sIdx of surroundingSet) {
-          surrSum += data[sIdx]!;
-        }
-        surroundingLuminance = surrSum / surroundingSet.size;
+      if (surroundingCount > 0) {
+        surroundingLuminance = surroundingSum / surroundingCount;
         contrast = Math.max(0, meanClusterLum - surroundingLuminance);
       }
 
@@ -204,7 +220,7 @@ export async function analyzeGlare(
       const contrastFactor = Math.min(1.0, Math.max(0.3, contrast / 50));
 
       candidateClusters.push({
-        pixels: clusterPixels,
+        area,
         meanLuminance: meanClusterLum,
         surroundingLuminance,
         contrast,
@@ -235,8 +251,8 @@ export async function analyzeGlare(
   let weightedContrastSum = 0;
 
   for (const cluster of candidateClusters) {
-    totalGlarePixels += cluster.pixels.length;
-    weightedContrastSum += cluster.pixels.length * cluster.contrastFactor;
+    totalGlarePixels += cluster.area;
+    weightedContrastSum += cluster.area * cluster.contrastFactor;
   }
 
   const glarePercentage = Number(((totalGlarePixels / totalPixels) * 100).toFixed(2));

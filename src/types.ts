@@ -25,7 +25,7 @@ export interface GlareOptions {
 
   /**
    * Target maximum width to downsample the image maintaining aspect ratio before analysis.
-   * Provides consistent scale and blazing-fast execution speeds (typically < 15ms).
+   * Smaller images are not enlarged.
    * @default 512
    */
   downsampleWidth?: number;
@@ -41,7 +41,8 @@ export interface GlareResult {
   score: number;
 
   /**
-   * Whether the image exceeds the glare threshold (`score >= threshold`).
+   * Whether the image reaches the glare threshold (`score >= threshold`).
+   * Always `false` when no hotspot is found, even with a threshold of 0.
    */
   hasGlare: boolean;
 
@@ -58,7 +59,7 @@ export interface GlareResult {
   /**
    * Qualitative classification based on the glare score:
    * - `'excellent'`: Pristine image with no discernible glare (< 0.05).
-   * - `'good'`: Minimal glare, perfectly usable for OCR / KYC (< 0.15).
+   * - `'good'`: Minimal glare, below the `threshold` option (0.15 by default).
    * - `'fair'`: Moderate glare present, may partially obscure details (< 0.40).
    * - `'poor'`: Severe glare hotspots, likely illegible or failed KYC (>= 0.40).
    */
